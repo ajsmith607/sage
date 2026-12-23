@@ -1,0 +1,66 @@
+
+---
+IN-PROGRESS
+
+- domain name setup (sage.gallery, $34/yr)
+
+- manual reviews:
+  - README.md
+  - review SVG boilerplate template
+  - sage-wide code review
+  - export comments
+  - check documentation
+  - test:
+    - alternate works view
+    - draft list
+
+---
+TODO:
+
+Near term enhancements:
+  - shortcode for linking to work (displaying? -- may already exist?)
+  - arc with blunt end?
+  - color pallete generator/table/switcher
+
+- works
+  - import list from (Design 1/end) ( fd -t f -g '*.svg' > svg.txt )
+    - hillbrow
+    - proto park sign: proto-park-logo(2).php
+    - Woodhull Sentinel logo
+    - cell: content/articles/cell/logo.svg
+    - wine cube: content/articles/wine-cube/wine-cube.svg
+    - berryard: content/portfolio/images/berry-yard/berryard(-alt).svg
+    - pip: content/articles/minimal-chess-pieces/pip-logo(-alt).svg
+    - mitime
+  - new:
+    - sage logo (Design 1/38-40)
+    - still raft
+    - cross ("spirit")
+    - eh mills (Design 1/7)
+
+- supporting pages
+  - my other design projects (mitime, reflexion, ajsmith, etc.)
+  - descriptions of:
+    - site design
+    - artwork approach
+    - etc.
+  - similar art that I like (International Holland logo, etc.) 
+  - blog ("topics", below footer) for exploring concepts in more detail 
+    - shortcode: art name -> include png
+
+- Enhancements
+  - kiwi.js approach to "kerning table"?
+
+
+
+---
+DONE
+
+- 2026/hillbrow (refactor)
+  - kerning as example of optical correction?
+  - baseline/kerning table (cursor?)
+- "nudge" verb for optical corrections?
+- does hidden display effectively "remove" the style? what about "undoing style effect"?
+  - use case: remove "nudge" positioning to show element in original position, do I have to define a style that is default?
+- export as single file: inline linked CSS and JS, test; add alongside tabs
+

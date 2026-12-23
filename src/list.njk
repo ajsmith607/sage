@@ -1,0 +1,17 @@
+---
+layout: base.njk
+pagination: {data: collections.listPages, size: 1, alias: list}
+permalink: "{{ list.url }}"
+eleventyComputed:
+  title: "{{ list.title }}"
+---
+{%- for work in list.works %}
+{% include "article.njk" %}
+{%- endfor %}
+{%- if list.count > 1 %}
+<nav>
+  {% if list.newer %}<a href="{{ list.newer }}" rel="prev">← Newer</a>{% else %}<span></span>{% endif %}
+  <p>Page {{ list.number }} of {{ list.count }}</p>
+  {% if list.older %}<a href="{{ list.older }}" rel="next">Older →</a>{% else %}<span></span>{% endif %}
+</nav>
+{%- endif %}

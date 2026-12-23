@@ -1,0 +1,596 @@
+#!/usr/bin/env node
+// sage: create and edit artwork, generate its PNGs and export it. See README.md.
+
+const fs = require("fs");
+const net = require("net");
+const os = require("os");
+const path = require("path");
+const { spawn, spawnSync } = require("child_process");
+const { parseArgs } = require("util");
+
+const ROOT = path.resolve(__dirname, "..");
+const WORKS = path.join(ROOT, "src/works");
+const LAST = path.join(ROOT, ".sage-last");
+const EXPORTS = path.join(ROOT, "export");          // sage export writes here, gitignored
+const LOG = path.join(ROOT, ".cache/eleventy.log");
+const BROWSER_PROFILE = path.join(ROOT, ".cache/chrome");   // the editing window's own Chrome
+const bin = name => path.join(ROOT, "node_modules/.bin", name);
+
+const matter = require("gray-matter");
+const site = require("../src/_data/site.json");
+const svg = require("../tools/svg.js");
+const exporter = require("../tools/export.js");
+const { artScale, TABS } = require("../tools/work.js");
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const RESERVED = "page";   // a year's later list pages are at /works/<year>/page/2/
+
+const HELP = {
+  new: "sage new <slug> [--year YYYY]\n  Create a draft work and start editing it. The year defaults to the current one.",
+  add: "sage add <file> --year YYYY [--slug name]\n  Import an existing .svg as a new draft work. The original file is left untouched.",
+  alt: "sage alt <slug> <name>\n  Copy the main piece to alts/<name>.svg, write its page alts/<name>.md, and start editing it.",
+  edit: "sage edit <slug> [<name>]\n  Edit a work's main piece, or its alternate <name>. Use 2026/<slug> if the slug is in two years.\nsage edit [<text>]\n  Find a piece with the picker, with <text> filled in.",
+  png: "sage png <slug>\n  Generate the PNGs for one work, alternates included.\nsage png --all [--force]\n  Generate every PNG that is missing or older than its .svg. --force regenerates all.",
+  export: "sage export <slug> [<name>]\n  Write a self-contained copy of a piece, or of its alternate <name>, to export/ for use on another site.",
+  check: "sage check\n  Report problems in every work and in site.json, and exit nonzero if there are any. Run before pushing.",
+};
+const USAGE = `sage                reopen the last file edited\n${Object.values(HELP).join("\n")}`;
+
+class Stop extends Error {}                     // an expected failure: print it and exit 1
+const stop = message => { throw new Stop(message); };
+
+// Works and pieces ----------------------------------------------------------
+
+const subdirectories = dir => !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true })
+  .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+
+// Every main work's folder, whether or not it is complete.
+const allWorks = () => subdirectories(WORKS).flatMap(year =>
+  subdirectories(path.join(WORKS, year)).map(slug =>
+    ({ year, slug, dir: path.join(WORKS, year, slug) })));
+
+const workFile = (work, name) => path.join(work.dir, name);
+
+const altNames = work => {
+  const dir = workFile(work, "alts");
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(file => file.endsWith(".svg"))
+    .map(file => file.slice(0, -".svg".length)).sort();
+};
+
+// One piece: the main one, or an alternate when name is set.
+const pieceOf = (work, name = "") => {
+  const stem = name ? path.join("alts", name) : work.slug;
+  return { work, name, svg: workFile(work, `${stem}.svg`), png: workFile(work, `${stem}.png`) };
+};
+
+const piecesOf = work => [pieceOf(work), ...altNames(work).map(name => pieceOf(work, name))]
+  .filter(piece => fs.existsSync(piece.svg));
+
+const label = piece => path.relative(WORKS, piece.svg);
+
+// Accepts "moon-gate" or "2026/moon-gate".
+function matchingWorks(ref) {
+  const [slug, year] = ref.split("/").reverse();
+  return allWorks().filter(work => work.slug === slug && (!year || work.year === year));
+}
+
+function findWork(ref) {
+  const found = matchingWorks(ref);
+  if (found.length === 0) stop(`No work named ${ref}.`);
+  if (found.length > 1) {
+    stop(`${ref} exists in more than one year: ` +
+      found.map(work => `${work.year}/${work.slug}`).join(", "));
+  }
+  return found[0];
+}
+
+function checkNewSlug(slug) {
+  if (!SLUG.test(slug)) stop(`${slug} is not lowercase and dash-separated.`);
+  if (slug === RESERVED) stop(`${slug} is reserved for list pages.`);
+  if (matchingWorks(slug).length) stop(`Work ${slug} already exists.`);
+}
+
+const frontMatter = work => matter(fs.readFileSync(workFile(work, "index.md"), "utf8")).data;
+
+// Creating works ------------------------------------------------------------
+
+// "moon-gate" becomes "Moon Gate".
+const titleOf = slug => slug.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
+
+function createWork(slug, year, svgText) {
+  const work = { year, slug, dir: path.join(WORKS, year, slug) };
+  const template = fs.readFileSync(path.join(ROOT, "templates/work.md"), "utf8");
+  fs.mkdirSync(work.dir, { recursive: true });
+  fs.writeFileSync(workFile(work, `${slug}.svg`), svgText);
+  fs.writeFileSync(workFile(work, "index.md"), template.replace("@@TITLE@@", titleOf(slug)));
+  return work;
+}
+
+function checkYear(year) {
+  if (!/^\d{4}$/.test(year)) stop(`${year} is not a four-digit year.`);
+}
+
+async function commandNew(args) {
+  const { values, positionals: [slug] } = parse(args, { year: { type: "string" } });
+  if (!slug) stop(HELP.new);
+  const year = values.year ?? String(new Date().getFullYear());
+  checkYear(year);
+  checkNewSlug(slug);
+  const work = createWork(slug, year, fs.readFileSync(path.join(ROOT, "templates/work.svg"), "utf8"));
+  await editSession(pieceOf(work));
+}
+
+function commandAdd(args) {
+  const { values, positionals: [file] } = parse(args,
+    { year: { type: "string" }, slug: { type: "string" } });
+  if (!file || !values.year) stop(HELP.add);
+  checkYear(values.year);
+  if (!fs.existsSync(file)) stop(`No such file: ${file}`);
+
+  const slug = values.slug ?? path.basename(file, path.extname(file)).toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  checkNewSlug(slug);
+
+  let text = fs.readFileSync(file, "utf8");
+  if (!svg.rootTag(text)) stop(`${file} has no <svg> root element.`);
+  if (!svg.viewBox(text)) {
+    const value = svg.viewBoxFromSize(text);
+    if (!value) stop(`${file} has no viewBox, and no numeric width and height to make one from.`);
+    text = svg.addViewBox(text, value);
+    console.log(`Added viewBox="${value}".`);
+  }
+
+  const work = createWork(slug, values.year, text);
+  console.log(`Created ${path.relative(ROOT, work.dir)}/`);
+  const problems = checkWork(work);
+  problems.forEach(problem => console.log(problem));
+}
+
+async function commandAlt(args) {
+  const { positionals: [ref, name] } = parse(args);
+  if (!ref || !name) stop(HELP.alt);
+  const work = findWork(ref);
+  if (!SLUG.test(name)) stop(`${name} is not lowercase and dash-separated.`);
+  if (name === work.slug) stop(`An alternate cannot share its work's name, ${name}.`);
+  const piece = pieceOf(work, name);
+  if (fs.existsSync(piece.svg)) stop(`Alternate ${name} already exists.`);
+  fs.mkdirSync(path.dirname(piece.svg), { recursive: true });
+  fs.copyFileSync(pieceOf(work).svg, piece.svg);
+  const template = fs.readFileSync(path.join(ROOT, "templates/alternate.md"), "utf8");
+  fs.writeFileSync(piece.svg.replace(/\.svg$/, ".md"), template.replace("@@TITLE@@", titleOf(name)));
+  await editSession(piece);
+}
+
+// Finding and editing -------------------------------------------------------
+
+function pick(text) {
+  const entries = allWorks().flatMap(piecesOf).filter(piece =>
+    fs.existsSync(workFile(piece.work, "index.md")));
+  const row = piece => {
+    const { title = "", tags } = frontMatter(piece.work);
+    return [`${piece.work.year}/${piece.work.slug}`, piece.name, title, (tags || []).join(" ")].join("\t");
+  };
+  const lines = entries
+    .sort((a, b) => fs.statSync(b.svg).mtimeMs - fs.statSync(a.svg).mtimeMs)
+    .map(row);
+
+  const result = spawnSync("fzf", [
+    "--query", text, "--select-1", "--exit-0", "--layout=reverse", "--tiebreak=index",
+    "--delimiter=\t", "--with-nth=1,2,3,4",
+  ], { input: lines.join("\n"), encoding: "utf8", stdio: ["pipe", "pipe", "inherit"] });
+
+  if (result.error) stop("The picker needs fzf: sudo apt install fzf");
+  if (result.status !== 0) return null;                        // Esc, or no match
+  const [work, name] = result.stdout.trimEnd().split("\t");
+  return pieceOf(findWork(work), name);
+}
+
+async function commandEdit(args) {
+  const { positionals: [ref = "", name] } = parse(args);
+  if (name) {
+    const piece = pieceOf(findWork(ref), name);
+    if (!fs.existsSync(piece.svg)) stop(`No alternate ${name} in ${ref}.`);
+    return editSession(piece);
+  }
+  if (ref && matchingWorks(ref).length) return editSession(pieceOf(findWork(ref)));
+  const piece = pick(ref);
+  if (piece) return editSession(piece);
+}
+
+async function commandLast() {
+  if (!fs.existsSync(LAST)) stop(`No file edited yet.\n\n${USAGE}`);
+  const [ref, name] = fs.readFileSync(LAST, "utf8").trim().split("\t");
+  const piece = pieceOf(findWork(ref), name);
+  if (!fs.existsSync(piece.svg)) stop(`The last file edited is gone: ${label(piece)}`);
+  await editSession(piece);
+}
+
+async function editSession(piece) {
+  const { work, name } = piece;
+  fs.writeFileSync(LAST, `${work.year}/${work.slug}\t${name}\n`);
+
+  const server = await startServer("eleventy", ["--serve", `--port=${site.port}`]);
+  const url = `http://localhost:${site.port}/works/${work.year}/${work.slug}/${name ? `alts/${name}/` : ""}`;
+  const browser = openBrowser(url);
+  const onInterrupt = () => { browser.kill(); server?.kill(); process.exit(130); };
+  process.on("SIGINT", onInterrupt);
+
+  try {
+    spawnSync("vi", [piece.svg], { stdio: "inherit" });
+    browser.kill();                     // closes the window as vi ends
+    if (isStale(piece)) await writePng(piece);   // needs the server
+  } finally {
+    browser.kill();
+    server?.kill();
+  }
+}
+
+// The editing window runs in a Chrome of its own, with its own profile, so the
+// session can close it. A window opened in the everyday Chrome belongs to that
+// Chrome's process, out of the session's reach. The profile is kept, so the
+// window's size and zoom carry over from one session to the next.
+function openBrowser(url) {
+  return spawn("google-chrome", [
+    `--user-data-dir=${BROWSER_PROFILE}`,
+    "--no-first-run", "--no-default-browser-check", "--hide-crash-restore-bubble",
+    "--new-window", url,
+  ], { detached: true, stdio: "ignore" });
+}
+
+// The server ----------------------------------------------------------------
+
+const isListening = port => new Promise(resolve => {
+  const socket = net.connect(port, "localhost");
+  socket.once("connect", () => { socket.destroy(); resolve(true); });
+  socket.once("error", () => resolve(false));
+});
+
+// Start a server on the configured port, unless something is already there.
+// Returns the process, or null if this call did not start one.
+async function startServer(command, args) {
+  if (await isListening(site.port)) return null;
+
+  fs.mkdirSync(path.dirname(LOG), { recursive: true });
+  const log = fs.openSync(LOG, "w");                   // vi owns the terminal
+  const server = spawn(bin(command), args, { cwd: ROOT, stdio: ["ignore", log, log] });
+
+  for (let waited = 0; waited < 60000; waited += 100) {
+    if (await isListening(site.port)) return server;
+    if (server.exitCode !== null) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  server.kill();
+  stop(`The server did not start. See ${path.relative(ROOT, LOG)}`);
+}
+
+// PNGs ----------------------------------------------------------------------
+
+const isStale = piece => !fs.existsSync(piece.png) ||
+  fs.statSync(piece.png).mtimeMs < fs.statSync(piece.svg).mtimeMs;
+
+// Pixel size from the viewBox ratio at pngLongEdge.
+function pngSize(box) {
+  const scale = site.pngLongEdge / Math.max(box.width, box.height);
+  return { width: Math.round(box.width * scale), height: Math.round(box.height * scale) };
+}
+
+// The piece's address on the running server.
+const servedUrl = piece => `http://localhost:${site.port}/${path.relative(path.join(ROOT, "src"), piece.svg)}`;
+
+// The pixel size a piece is captured at, from its viewBox.
+function captureSize(piece) {
+  const box = svg.viewBox(fs.readFileSync(piece.svg, "utf8"));
+  if (!box) stop(`No viewBox in ${label(piece)}`);
+  return pngSize(box);
+}
+
+// A PNG of the .svg at url, shown through an <object> so the root's width and
+// height are ignored, or null if Chrome wrote none.
+function screenshot(url, { width, height }) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "sage-"));
+  try {
+    const page = path.join(temp, "capture.html");
+    const shot = path.join(temp, "capture.png");
+    fs.writeFileSync(page, `<!doctype html>
+<style>
+  html, body { margin: 0; background: transparent }
+  object { display: block; width: ${width}px; height: ${height}px }
+</style>
+<object type="image/svg+xml" data="${url}"></object>
+`);
+    spawnSync("google-chrome", [
+      "--headless", "--disable-gpu", "--hide-scrollbars",
+      `--user-data-dir=${path.join(temp, "profile")}`,   // apart from any open Chrome
+      `--window-size=${width},${height}`, "--default-background-color=00000000",
+      `--screenshot=${shot}`, `file://${page}`,
+    ], { stdio: "ignore" });
+    return fs.existsSync(shot) ? fs.readFileSync(shot) : null;
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+// Capture over HTTP, so /lib/ and /fonts/ resolve. Requires the server to be running.
+function capture(piece) {
+  const size = captureSize(piece);
+  const png = screenshot(servedUrl(piece), size);
+  if (!png) stop(`Chrome wrote no PNG for ${label(piece)}`);
+  fs.writeFileSync(piece.png, png);
+  console.log(`${path.relative(WORKS, piece.png)} (${size.width}x${size.height})`);
+}
+
+async function writePng(...pieces) {
+  if (pieces.length === 0) return;
+  const server = await startServer("eleventy-dev-server", ["--dir=src", `--port=${site.port}`]);
+  try {
+    pieces.forEach(capture);
+  } finally {
+    server?.kill();
+  }
+}
+
+async function commandPng(args) {
+  const { values, positionals: [ref] } = parse(args,
+    { all: { type: "boolean" }, force: { type: "boolean" } });
+  if (values.all) {
+    const pieces = allWorks().flatMap(piecesOf);
+    await writePng(...(values.force ? pieces : pieces.filter(isStale)));
+  } else {
+    if (!ref) stop(HELP.png);
+    await writePng(...piecesOf(findWork(ref)));
+  }
+}
+
+// Exports -------------------------------------------------------------------
+
+const exportFile = piece =>
+  path.join(EXPORTS, `${piece.work.slug}${piece.name ? `-${piece.name}` : ""}.svg`);
+
+// Where a copied-in file came from, and its terms when they are not the work's.
+function licenseNote(file, work) {
+  const repo = `${site.repoUrl}/blob/main/`;
+  if (file.startsWith(path.join(ROOT, "src/lib") + path.sep)) {
+    const copyright = fs.readFileSync(path.join(ROOT, site.codeLicense.file), "utf8").match(/^Copyright.*$/m)?.[0];
+    return `SAGE's shared library. ${site.codeLicense.name} License, ${copyright}: ${repo}${site.codeLicense.file}`;
+  }
+  if (file.startsWith(work.dir + path.sep)) return "Part of this work, under its license.";
+  const license = fs.readdirSync(path.dirname(file)).find(name => /^(OFL|LICEN[CS]E)/i.test(name));
+  return license
+    ? `License: ${repo}${path.relative(ROOT, path.join(path.dirname(file), license))}`
+    : `From ${path.relative(ROOT, file)}, with no license file beside it.`;
+}
+
+// Which state of the source the export was made from.
+function provenance(file) {
+  const git = args => spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).stdout?.trim();
+  const source = path.relative(ROOT, file);
+  const commit = git(["log", "-1", "--format=%h", "--", source]);
+  if (!commit) return "before the source was first committed";
+  return git(["status", "--porcelain", "--", source])
+    ? `from commit ${commit} with changes not yet committed` : `from commit ${commit}`;
+}
+
+// The title, and toggles, of a main piece or an alternate.
+function pieceData(piece) {
+  const data = frontMatter(piece.work);
+  if (!piece.name) return { title: data.title ?? titleOf(piece.work.slug), toggles: data.toggles };
+  const own = matter(fs.readFileSync(piece.svg.replace(/\.svg$/, ".md"), "utf8")).data;
+  return {
+    title: `${own.title ?? titleOf(piece.name)}, an alternate of ${data.title ?? titleOf(piece.work.slug)}`,
+    toggles: own.toggles ?? data.toggles,
+  };
+}
+
+// Render the piece as the gallery shows it and its export alone, from disk
+// with no server, and compare. Saves both PNGs beside the export if they differ.
+async function compareRenders(piece, file) {
+  const size = captureSize(piece);
+  const server = await startServer("eleventy-dev-server", ["--dir=src", `--port=${site.port}`]);
+  let gallery, exported;
+  try {
+    gallery = screenshot(servedUrl(piece), size);
+    exported = screenshot(`file://${file}`, size);
+  } finally {
+    server?.kill();
+  }
+  if (!gallery || !exported) stop(`Chrome wrote no PNG to compare ${label(piece)} with.`);
+  if (gallery.equals(exported)) return console.log("It renders the same as in the gallery.");
+  const stem = file.replace(/\.svg$/, "");
+  fs.writeFileSync(`${stem}.gallery.png`, gallery);
+  fs.writeFileSync(`${stem}.export.png`, exported);
+  console.log(`It renders differently from the gallery: compare ${path.relative(ROOT, stem)}.gallery.png and .export.png`);
+  process.exitCode = 1;
+}
+
+async function commandExport(args) {
+  const { positionals: [ref, name] } = parse(args);
+  if (!ref) stop(HELP.export);
+  const piece = pieceOf(findWork(ref), name);
+  if (!fs.existsSync(piece.svg)) stop(name ? `No alternate ${name} in ${ref}.` : `Missing ${label(piece)}`);
+  const text = fs.readFileSync(piece.svg, "utf8");
+  const box = svg.viewBox(text);
+  if (!box) stop(`No viewBox in ${label(piece)}`);
+
+  let bundled;
+  try {
+    bundled = exporter.bundle(text, piece.svg);
+  } catch (error) {
+    stop(`Cannot export ${label(piece)}: ${error.message}`);
+  }
+  const { title, toggles } = pieceData(piece);
+  const file = exportFile(piece);
+  const note = exporter.header({
+    title, year: piece.work.year, author: site.copyright, license: site.worksLicense,
+    source: `${site.repoUrl}/blob/main/${path.relative(ROOT, piece.svg)}`,
+    date: new Date().toISOString().slice(0, 10), provenance: provenance(piece.svg),
+    inlined: bundled.inlined.map(entry => ({ ref: entry.ref, note: licenseNote(entry.file, piece.work) })),
+    fileName: path.basename(file), ratio: `${box.width} / ${box.height}`,
+    scripts: /<script\b/.test(text.replace(/<!--[\s\S]*?-->/g, "")),
+    toggles: svg.toggles(text, toggles),
+  });
+
+  fs.mkdirSync(EXPORTS, { recursive: true });
+  fs.writeFileSync(file, exporter.withHeader(bundled.text, note));
+  console.log(`${path.relative(ROOT, file)}` +
+    (bundled.inlined.length ? `, with ${bundled.inlined.map(entry => entry.ref).join(", ")} copied in` : ""));
+
+  exporter.externalReferences(bundled.text).forEach(found =>
+    console.log(`Warning: it still loads ${found}, which another site may not have.`));
+  exporter.undeclaredFonts(bundled.text).forEach(font =>
+    console.log(`Warning: font ${font} has no @font-face, so it shows only where it is installed.`));
+  await compareRenders(piece, file);
+}
+
+// Checks --------------------------------------------------------------------
+
+function checkPiece(piece, published) {
+  const text = fs.readFileSync(piece.svg, "utf8");
+  const problems = [];
+  if (published && !fs.existsSync(piece.png)) problems.push("missing PNG");
+  else if (published && isStale(piece)) problems.push("stale PNG");
+  if (!svg.viewBox(text)) problems.push("no viewBox");
+  svg.foreignRootPaths(text).forEach(file => problems.push(`root-relative path ${file}`));
+  svg.mixedTransforms(text).forEach(line =>
+    problems.push(`line ${line}: a transform attribute with /lib/transforms.css (place with one or the other)`));
+  svg.transformOverrides(text).forEach(({ line, property }) =>
+    problems.push(`line ${line}: ${property} in the piece's CSS overrides /lib/transforms.css (use its variables)`));
+  return problems.map(problem => `${label(piece)}: ${problem}`);
+}
+
+// The display settings a work or an alternate may set in its front matter.
+function checkSettings(data, where) {
+  const problems = [];
+  if ("background-color" in data && !data["background-color"]) {
+    problems.push(`${where}: background-color is empty (quote a hex color)`);
+  }
+  if ("art-width" in data && !artScale(data["art-width"])) {
+    problems.push(`${where}: art-width ${data["art-width"] ?? "is empty"}: use a percentage up to 100%, such as 80%`);
+  }
+  if ("defaultTab" in data && !TABS.includes(data.defaultTab)) {
+    problems.push(`${where}: defaultTab ${data.defaultTab ?? "is empty"}: use ${TABS.join(", ")}`);
+  }
+  return problems;
+}
+
+// The toggles a work or an alternate lists, against its own piece. An inherited
+// list is not checked: an alternate may leave out some of its work's classes.
+function checkToggles(data, svgFile, where) {
+  if (!("toggles" in data)) return [];
+  const names = data.toggles;
+  if (!Array.isArray(names)) return [`${where}: toggles must be a list of class names, such as [night-sky]`];
+  const text = fs.existsSync(svgFile) ? fs.readFileSync(svgFile, "utf8") : null;
+  return names.flatMap(name => {
+    if (typeof name !== "string" || !svg.TOGGLE_NAME.test(name)) {
+      return [`${where}: toggle ${name}: use a class name of letters, digits, dashes and underscores`];
+    }
+    if (name === "underdrawing") return [`${where}: underdrawing needs no toggles entry; it appears whenever the piece uses it`];
+    if (text !== null && !svg.toggleKind(text, name)) return [`${where}: toggle ${name}: no class="${name}" in the piece, and no .${name} in its CSS`];
+    return [];
+  });
+}
+
+// A Markdown image of an alternate's .svg: an <img> runs no scripts, so
+// script-drawn geometry would silently vanish.
+const svgImage = markdown => /!\[[^\]]*\]\(\s*(?:\.\/)?alts\/[^)\s]*\.svg/.test(markdown);
+
+// A work's page and settings. Its pieces are checked separately.
+function checkWorkPage(work) {
+  const where = `${work.year}/${work.slug}`;
+  const problems = [];
+  if (work.slug === RESERVED) problems.push(`${where}: the name ${RESERVED} is reserved for list pages`);
+  if (!fs.existsSync(pieceOf(work).svg)) problems.push(`${where}: missing ${work.slug}.svg`);
+  const file = workFile(work, "index.md");
+  if (!fs.existsSync(file)) return { published: false, problems: [...problems, `${where}: missing index.md`] };
+  try {
+    const data = frontMatter(work);
+    problems.push(...checkSettings(data, where), ...checkToggles(data, pieceOf(work).svg, where));
+    if (svgImage(fs.readFileSync(file, "utf8"))) {
+      problems.push(`${where}: Markdown image of an alternate's .svg (it runs no scripts; link to its page)`);
+    }
+    return { published: Boolean(data.published), problems };
+  } catch (error) {
+    return { published: false, problems: [...problems, `${where}: unreadable front matter: ${error.reason ?? error.message}`] };
+  }
+}
+
+// An alternate's page, alts/<name>.md, which sage alt writes beside its .svg.
+function checkAlternatePage(piece) {
+  const where = label(piece).replace(/\.svg$/, ".md");
+  const file = piece.svg.replace(/\.svg$/, ".md");
+  if (piece.name === piece.work.slug) return [`${where}: an alternate cannot share its work's name`];
+  if (!fs.existsSync(file)) return [`${where}: missing (sage alt writes it)`];
+  try {
+    const data = matter(fs.readFileSync(file, "utf8")).data;
+    const problems = [...checkSettings(data, where), ...checkToggles(data, piece.svg, where)];
+    if ("tags" in data) problems.push(`${where}: tags belong to the work, not an alternate`);
+    if ("published" in data) problems.push(`${where}: an alternate takes its work's published date`);
+    if ("order" in data && typeof data.order !== "number") problems.push(`${where}: order must be a number`);
+    return problems;
+  } catch (error) {
+    return [`${where}: unreadable front matter: ${error.reason ?? error.message}`];
+  }
+}
+
+// An alternate's page whose .svg is gone, which would fail the build.
+const orphanPages = work => {
+  const dir = workFile(work, "alts");
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(file => file.endsWith(".md"))
+    .filter(file => !fs.existsSync(path.join(dir, file.replace(/\.md$/, ".svg"))))
+    .map(file => `${path.relative(WORKS, path.join(dir, file))}: no .svg beside it`);
+};
+
+function checkWork(work) {
+  const { published, problems } = checkWorkPage(work);
+  const pieces = piecesOf(work);
+  return problems
+    .concat(orphanPages(work))
+    .concat(pieces.filter(piece => piece.name).flatMap(checkAlternatePage))
+    .concat(pieces.flatMap(piece => checkPiece(piece, published)));
+}
+
+function commandCheck() {
+  const works = allWorks();
+  const problems = works.flatMap(checkWork);
+  if (!artScale(site.artWidth)) {
+    problems.unshift(`site.json: artWidth ${site.artWidth ?? "is missing"}: use a percentage up to 100%, such as 90%`);
+  }
+  if (!TABS.includes(site.defaultTab)) {
+    problems.unshift(`site.json: defaultTab ${site.defaultTab ?? "is missing"}: use ${TABS.join(", ")}`);
+  }
+  problems.forEach(problem => console.log(problem));
+  const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const count = works.length + works.flatMap(altNames).length;    // alternates are works too
+  console.log(`${plural(count, "work")} checked, ${plural(problems.length, "problem")}.`);
+  if (problems.length) process.exitCode = 1;
+}
+
+// Command line --------------------------------------------------------------
+
+function parse(args, options = {}) {
+  try {
+    return parseArgs({ args, options, allowPositionals: true });
+  } catch (error) {
+    stop(error.message);
+  }
+}
+
+const COMMANDS = {
+  new: commandNew, add: commandAdd, alt: commandAlt, edit: commandEdit,
+  png: commandPng, export: commandExport, check: commandCheck,
+};
+
+async function main([command, ...args]) {
+  if (command === undefined) return commandLast();
+  if (["--help", "-h", "help"].includes(command)) return console.log(USAGE);
+  if (!COMMANDS[command]) stop(`Unknown command: ${command}\n\n${USAGE}`);
+  if (args.includes("--help") || args.includes("-h")) return console.log(HELP[command]);
+  return COMMANDS[command](args);
+}
+
+main(process.argv.slice(2)).catch(error => {
+  if (!(error instanceof Stop)) throw error;
+  console.error(error.message);
+  process.exitCode = 1;
+});

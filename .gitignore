@@ -1,6 +1,20 @@
 .claude/
+CLAUDE.md
 .plan/
 node_modules/
 _site/
 .cache/
 .eleventy-cache/
+
+# SAGE state
+.sage-last
+
+# Editor and tool state
+*.swp
+*.swo
+
+# npm
+npm-debug.log*
+
+# sage export writes here
+export/

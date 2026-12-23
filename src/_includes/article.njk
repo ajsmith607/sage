@@ -1,0 +1,61 @@
+{#- One work, a main work or an alternate, shown the same way on its own page and on
+    every list. Expects `work`: a collection entry, or the work layout's copy of
+    its own page. IDs and the object's name carry the slug, so several works can
+    share a page. On a list, `list.title` is the running head at the start of the
+    tab line. An alternate links to its work below the year. -#}
+{%- set editing = eleventy.env.runMode == "serve" -%}
+{%- set slug = work.fileSlug -%}
+{%- set art = work.inputPath | piece(slug, work.data.workPublished, work.data.toggleNames) -%}
+{%- set file = art.file -%}
+<article style="--fit: {{ work.data.artScale }}">
+  <nav>
+    {%- if list.title %}
+    <span>{{ list.title }}</span>
+    {%- endif %}
+    <a href="#{{ slug }}-rendered">Rendered</a>
+    <a href="#{{ slug }}-source">Source</a>
+    {%- if not editing %}
+    <a href="#{{ slug }}-png">PNG</a>
+    {%- endif %}
+  </nav>
+  {%- for tab in (work.data.defaultTab or site.defaultTab) | tabOrder %}
+  {%- if tab == "rendered" %}
+  <section id="{{ slug }}-rendered" style="background: {{ work.data.background }}">
+    {%- if art.missing %}
+    <p><mark>Missing {{ slug }}.svg</mark></p>
+    {%- else %}
+    <object name="{{ slug }}" style="--w:{{ art.width }}; --h:{{ art.height }}" data="{{ file }}.svg" type="image/svg+xml">
+      <img src="{{ file }}.png" alt="{{ work.data.title }}" loading="lazy">
+    </object>
+    {%- endif %}
+    {%- if art.toggles.length %}
+    <menu hidden>      {#- the page script shows it once it can work the toggles #}
+      {%- for toggle in art.toggles %}
+      <li><button type="button" value="{{ toggle.name }}" data-kind="{{ toggle.kind }}" aria-pressed="false">{{ toggle.label }}</button></li>
+      {%- endfor %}
+    </menu>
+    {%- endif %}
+  </section>
+  {%- elif tab == "source" %}
+  <section id="{{ slug }}-source">
+    <pre><code>{{ art.source | safe }}</code></pre>
+    {%- for lib in art.libraries %}
+    <a href="/lib/{{ lib }}">Shared code: {{ lib }}</a>
+    {%- endfor %}
+  </section>
+  {%- else %}
+  <section id="{{ slug }}-png" style="background: {{ work.data.background }}"><img src="{{ file }}.png" alt="{{ work.data.title }}" loading="lazy"></section>
+  {%- endif %}
+  {%- endfor %}
+  {%- if work.url == page.url %}
+  <h1>{{ work.data.title }}</h1>
+  {%- else %}
+  <h1><a href="{{ work.url }}">{{ work.data.title }}</a></h1>      {#- on a list, a link to its own page #}
+  {%- endif %}
+  <p><time>{{ work.data.year }}</time></p>
+  {%- if work.data.parent %}
+  <p>Alternate of <a href="{{ work.data.parent.url }}">{{ work.data.parent.title }}</a></p>
+  {%- endif %}
+  <div>{{ work.content | fromFile(work.inputPath) | safe }}</div>
+  {% set tags = work.data.tags %}{% include "tags.njk" %}
+</article>

@@ -1,0 +1,14 @@
+{
+  "title": "SAGE",
+  "subtitle": "SVG Authoring and Gallery Environment",
+  "copyright": "Adam Smith",
+  "repoUrl": "https://github.com/ajsmith607/sage",
+  "worksLicense": { "name": "CC BY-NC-SA 4.0", "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
+  "codeLicense": { "name": "MIT", "file": "LICENSE" },
+  "pageSize": 4,
+  "defaultBackground": "white",
+  "artWidth": "90%",
+  "defaultTab": "rendered",
+  "pngLongEdge": 1600,
+  "port": 8080
+}

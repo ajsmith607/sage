@@ -1,0 +1,38 @@
+<svg viewBox="0 0 96 96" width="600" xmlns="http://www.w3.org/2000/svg">
+<script href="/lib/draw.js"></script>
+<style>
+@import url("/lib/transforms.css");   /* --x, --y, --scale, --spin, --turn, flip-x, flip-y */
+.underdrawing { display: none; }
+.focus { stroke: var(--highlight-color); fill: var(--highlight-color); }
+.grid line { stroke: black; }
+.grid-major line { stroke-width: .04; }
+.grid-minor line { stroke-width: .02; }
+.grid text { font: 2px sans-serif; fill: black; }
+
+<!-- 
+Paint lives ON the definitions, not in a scoped CSS rule, because a descendant selector cannot cross a `use` boundary.
+-->  
+
+</style>
+
+
+
+
+<!--
+The grid counts from 0,0 of the viewBox by default. 
+
+To count from another point, such as a line of text's baseline or the shape you are drawing, pass it as the origin:
+
+  draw.grid(4, true);             from 0,0
+  draw.grid(4, true, [0, 48]);    y from a baseline at 48; up is negative
+  draw.grid(4, true, [12, 48]);   from a shape placed at 12,48
+
+Give both grids the same origin, so their lines stay together.
+-->
+<g class="underdrawing grid grid-minor">
+  <script><![CDATA[ draw.grid(2); ]]></script>
+</g>
+<g class="underdrawing grid grid-major">
+  <script><![CDATA[ draw.grid(4, true); ]]></script>
+</g>
+</svg>

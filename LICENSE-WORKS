@@ -1,0 +1,30 @@
+The works in this repository, everything under src/works/, are licensed under
+the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+License (CC BY-NC-SA 4.0).
+
+Copyright (c) Adam Smith
+
+This covers each work's .svg file, its front matter and text (index.md, or
+alts/<name>.md for an alternate), its generated .png files and anything in its
+assets/ folder.
+
+You may share and adapt the works, provided that you:
+- give appropriate credit, link to the license and indicate if changes were made,
+- do not use them for commercial purposes, and
+- distribute your adaptations under the same license.
+
+The copyright holder may license the works on other terms, including
+commercially. For other permissions, contact the copyright holder.
+
+The full legal code is in LICENSES/CC-BY-NC-SA-4.0.txt, an unaltered copy of
+the official text, kept here so it lasts as long as the works.
+
+Summary: https://creativecommons.org/licenses/by-nc-sa/4.0/
+Legal code: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+The rest of the repository is licensed separately:
+- SAGE's code is under the MIT License, in LICENSE.
+- The starting templates in templates/ are dedicated to the public domain under
+  CC0 1.0, in templates/LICENSE.
+- The fonts in src/fonts/ are under the SIL Open Font License, in
+  src/fonts/OFL.txt.

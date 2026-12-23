@@ -1,0 +1,22 @@
+---
+layout: base.njk
+---
+{%- set work = {
+  url: page.url,
+  inputPath: page.inputPath,
+  fileSlug: page.fileSlug,
+  content: content,
+  data: {
+    title: title, year: year, tags: tags, workPublished: workPublished, parent: parent,
+    background: background, artScale: artScale, defaultTab: defaultTab, toggleNames: toggleNames
+  }
+} -%}
+{% include "article.njk" %}
+{#- A work's alternates follow it, as a list with its own running head. #}
+{%- set alternates = collections.alternates | alternatesOf(page) %}
+{%- if alternates.length %}
+{%- set list = { title: title + " · alternates" } %}
+{%- for work in alternates %}
+{% include "article.njk" %}
+{%- endfor %}
+{%- endif %}

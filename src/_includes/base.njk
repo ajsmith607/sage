@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if title %}{{ title }} · {% endif %}{{ site.title }}</title>
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <main>
+{{ content | safe }}
+  </main>
+  <footer>
+    <header>
+      <a href="/">{{ site.title }}</a>
+      <p>{{ site.subtitle }}</p>
+    </header>
+    {%- if collections.publishedTags.length %}
+    <nav>
+      <h2>browse by tag</h2>
+      {%- for tag in collections.publishedTags %}
+      <a href="/tags/{{ tag }}/">{{ tag | tagTitle }}</a>
+      {%- endfor %}
+    </nav>
+    {%- endif %}
+    {%- if collections.publishedYears.length %}
+    <nav>
+      <h2>browse by year</h2>
+      {%- for y in collections.publishedYears %}
+      <a href="/works/{{ y }}/">{{ y }}</a>
+      {%- endfor %}
+    </nav>
+    {%- endif %}
+    {%- set drafts = collections.draftWorks.length %}
+    {%- if eleventy.env.runMode == "serve" and drafts %}
+    <nav>
+      <h2>browse drafts, local only</h2>
+      <a href="/drafts/">{{ drafts }} draft{{ "s" if drafts != 1 }}</a>
+    </nav>
+    {%- endif %}
+    {#- The years the published works were made, earliest to latest: 2019–2026. #}
+    {%- set years = collections.publishedYears %}
+    {%- set first = years | last %}
+    {%- set latest = years | first %}
+    <small>© {% if years.length %}{{ first }}{% if first != latest %}–{{ latest }}{% endif %} {% endif %}{{ site.copyright }}
+      · works <a href="{{ site.worksLicense.url }}">{{ site.worksLicense.name }}</a>
+      · code <a href="{{ site.repoUrl }}/blob/main/{{ site.codeLicense.file }}">{{ site.codeLicense.name }}</a>
+      · <a href="{{ site.repoUrl }}">Source</a></small>
+  </footer>
+<script>
+// Each toggle switches one class in its work's piece. A layer, such as the
+// underdrawing, is every element with the class, shown or hidden. A style is the
+// class on the root <svg>, added or removed, and the piece's CSS says what that
+// changes. The page URL holds which are on, as ?<slug>=underdrawing,night-sky,
+// so a view can be linked to and survives a tab click and a reload after a save.
+// Without that parameter, each starts as the piece sets it, as in the PNG. Bold
+// marks a toggle that is on.
+for (const article of document.querySelectorAll("article")) {
+  const art = article.querySelector("section > object[name]");
+  const menu = article.querySelector("section > menu");
+  if (!art || !menu) continue;
+  const buttons = [...menu.querySelectorAll("button")];
+  const starting = new Map();   // each toggle's state in the piece as drawn
+  let piece = null;             // the document the toggles were set up in
+
+  const elements = button => [...piece.getElementsByClassName(button.value)];
+  const showing = button => button.getAttribute("aria-pressed") === "true";
+  const isStyle = button => button.dataset.kind === "style";
+  const show = (button, on) => {
+    button.setAttribute("aria-pressed", on);
+    if (isStyle(button)) piece.documentElement.classList.toggle(button.value, on);
+    else for (const element of elements(button)) element.style.display = on ? "inline" : "none";
+  };
+  const startsOn = button => {
+    if (isStyle(button)) return piece.documentElement.classList.contains(button.value);
+    const first = elements(button)[0];
+    return Boolean(first) && piece.defaultView.getComputedStyle(first).display !== "none";
+  };
+
+  const start = () => {
+    const doc = art.contentDocument;
+    if (doc?.documentElement?.localName !== "svg" || doc === piece) return;
+    piece = doc;
+    const listed = new URLSearchParams(location.search).get(art.name)?.split(",");
+    for (const button of buttons) starting.set(button, startsOn(button));   // all read before any changes
+    for (const button of buttons) show(button, listed ? listed.includes(button.value) : starting.get(button));
+    menu.hidden = false;
+  };
+
+  const save = () => {
+    const params = new URLSearchParams(location.search);
+    if (buttons.every(button => showing(button) === starting.get(button))) params.delete(art.name);
+    else params.set(art.name, buttons.filter(showing).map(button => button.value).join(","));
+    const query = params.toString().replaceAll("%2C", ",");
+    history.replaceState(null, "", location.pathname + (query && `?${query}`) + location.hash);
+  };
+
+  menu.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button || !piece) return;
+    show(button, !showing(button));
+    save();
+  });
+  art.addEventListener("load", start);
+  if (art.contentDocument?.readyState === "complete") start();   // loaded before this ran
+}
+</script>
+</body>
+</html>
