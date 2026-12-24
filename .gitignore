@@ -1,6 +1,7 @@
 .claude/
 CLAUDE.md
 .plan/
+_site/
 node_modules/
 .cache/
 .eleventy-cache/
