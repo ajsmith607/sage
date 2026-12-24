@@ -2,17 +2,7 @@
 ---
 IN-PROGRESS
 
-- domain name setup (sage.gallery, $34/yr)
 
-- manual reviews:
-  - README.md
-  - review SVG boilerplate template
-  - sage-wide code review
-  - export comments
-  - check documentation
-  - test:
-    - alternate works view
-    - draft list
 
 ---
 TODO:
@@ -64,3 +54,4 @@ DONE
   - use case: remove "nudge" positioning to show element in original position, do I have to define a style that is default?
 - export as single file: inline linked CSS and JS, test; add alongside tabs
 
+- domain name setup (sage.gallery)
