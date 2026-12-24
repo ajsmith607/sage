@@ -1,0 +1,272 @@
+<svg id="hb-logo" viewBox="0 -1 22 7" width="400"  
+     xmlns="http://www.w3.org/2000/svg">
+
+<!--
+TODO:
+- normalize viewbox settings
+- set a variable for text baseline
+- create all letters at origin and move to baseline
+- x values become a kerning table 
+- color variable cleanup
+
+Notes on the work:
+- Created Summer 2026. The initial coding was done on a visit to Woodhull NY.
+- Inspired by Bob Ross, if a grid were his canvas and code were his brush strokes.
+- The colors are variations of those used in the palette of print materials published by Care First that I liked.
+- A nod to Emily Mills, of course. ("Hope sees a star...")
+- "Being a part of the grist mill lot and bounded as follows. Beginning in the center of the Creek road, 71 links westerly from the center of the bridge over the race from the grist mill and running thence south 81 degrees east 1 chain and 43 links to a stake; thence north nine degrees east, four chains & twenty links to **the brow of the hill**. Thence westerly along said **brow of hill** to the center of the aforesaid "Creek road". Thence easterly along said center of road three chains & ten links to the place of beginning." (22 May 1869, Jacob Vandemark, Charles W. Personeus & Marcie E. his wife to William B. Wolcott, Caroline Deeds 1, p572, Tompkins County Clerk, Ithaca NY. Emphasis added.)
+-->
+
+<script href="/lib/draw.js"></script>
+<g id="underdrawing"/>
+
+<style>
+.underdrawing { display: none; }
+svg:has(#underdrawing:target) .underdrawing { display: inline; }
+
+/* Every rule is scoped to #hb-logo so this file is safe to inline.
+   An unscoped `:root`, `svg`, `path`, `circle` or `text` rule here would
+   style the HOST PAGE, not just this drawing. See
+   svg-guides/svg-integration-comparison.md. */
+
+#hb-logo {
+    --hb-blue:      #0a2d6b;
+    --hb-yellow:    #f6a81b;
+    --hb-red:       #ee483e;
+    --hb-coral:     #F05F56;
+    --hb-blue-mid:  #405f96;
+    --hb-brass:     #7d6944;
+    --hb-plum:      #793a55;
+    --hb-white:     #FFFFFF;
+    --hb-mist:      #F2F4F8;
+    --hb-slate:     #5A6473;
+    --hb-ink:       #1B2430;
+    --hb-bark:      #362F26;
+    --hb-bark-lt:   #3F362C;
+    --hb-bark-pale: #50473A;
+    --hb-moss:      #2E3527;
+    --hb-moss-lt:   #333A2C;
+    --hb-moss-pale: #3E4635;
+    --hb-sage:      #525E45;
+    --hb-oat:       #CFC7B6;
+
+    /* Uncomment either to lift that edge off the fill it sits on.
+       See OVERRIDE HOOKS below for why lighter beats darker here. */
+    /* --hill-ridge: #47523D; */   /* quiet ridge; --hb-sage is louder */
+    /* --orb-ink:    var(--hb-coral); */
+
+    /* was `svg { ... }` */
+    background-color: var(--hb-blue-mid);
+    stroke: var(--hb-ink);
+    stroke-width: .25;
+    fill: none;
+}
+
+#hb-logo path, #hb-logo line {
+    overflow: visible;
+    stroke-linecap: round;
+    fill: none;
+}
+#hb-logo text {
+    font-family: sans-serif;
+    font-size: 16%;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    stroke-width: 0;
+    fill: var(--fcolor, currentColor);
+}
+
+#hb-logo .grid { stroke: var(--hb-ink); }
+#hb-logo .grid-major line { stroke-width: .0825; }
+#hb-logo .grid-minor line { stroke-width: .04125; }
+#hb-logo text.axis {
+    font-size: 4%;
+    opacity: .6;
+    fill: white;
+}
+
+/* OVERRIDE HOOKS ------------------------------------------------------
+   The arcs are painted on their definitions in defs (a CSS selector cannot
+   reach content pulled in by `use`). Each colour there is written as two
+   slots: an override hook, then the default it falls back to.
+
+       stroke="var(--arc-ink, var(--hb-bark-pale))"
+                    hook          default
+
+   The hook is deliberately left UNDEFINED, so the default always wins and
+   the drawing works untouched. Define it to recolour, at whatever scope:
+
+       one instance   : use href="#midarc" style="--arc-ink: #ee483e"
+       a group        : put that same style on any ancestor of the instance
+       every instance : add --arc-ink to the #hb-logo block above
+
+   Two slots are needed because a plain presentation attribute on a
+   definition beats anything inherited from the use site, so writing
+   stroke="#4B4235" there would make the colour final and unoverridable.
+
+   Hooks in this file, with the palette entry each falls back to:
+
+       --hill-fill               the big hill arc   (--hb-moss)
+                                 one hook drives both its fill and its
+                                 outline, so the closing edge along the
+                                 baseline can never be lit on its own
+       --hill-ridge              the ridge line     (none, unpainted)
+       --arc-ink                 the letter arcs    (--hb-bark-pale)
+       --orb-ink                 the orb rim        (--hb-red)
+
+   Neither edge shows by default: the orb rim falls back to its own fill,
+   and the ridge paints nothing at all. (The ridge cannot default to the
+   moss it lies on, because a second arc painted over the first re-blends
+   the antialiased hill edge and hardens it.) Two palette rungs are kept
+   for lifting either edge off the fill:
+
+       --hill-ridge: var(--hb-sage)    #525E45, moss lifted L18 to L32
+       --orb-ink:    var(--hb-coral)   #F05F56, red lifted L59 to L64
+
+   Lighten rather than darken, and do it with a colour rather than opacity:
+   opacity lets whatever is layered below show through, and the sky is
+   mid-lightness, so a DARKER rim lands at the sky's own value and reads as
+   mud rather than as an edge.
+
+   The ridge is a SECOND, unclosed copy of the hill arc laid over the first
+   rather than a stroke on the filled shape. Stroking the filled shape would
+   also paint its closing edge, which runs along the baseline at the very
+   bottom of the viewBox, so any hill stroke lighter than the fill would draw
+   a pale band across the full width of the frame.
+
+   Never write a tag name in angle brackets in this stylesheet, even in a
+   comment: a style element inside inline SVG is not raw text, so the parser
+   would read it as a start tag and drop every rule below.               */
+
+#hb-logo circle { stroke: none; }
+#hb-logo #hill line { stroke: var(--hb-bark-pale); }
+#hb-logo #orb circle { stroke: var(--orb-ink, var(--hb-red)); fill: var(--hb-red); }
+/* Only direct descendants can be styled from here. The arcs are `use`
+   instances and are painted on their definitions above.
+   NOTE: never write a tag name in angle brackets inside a CSS comment.
+   In HTML, a style element inside inline SVG is not raw text, so the
+   parser reads it as a start tag and silently drops every rule after. */
+#hb-logo #title line { stroke: var(--hb-bark-pale); }
+</style>
+<defs>
+    <!-- Paint lives ON the definitions, not in a scoped CSS rule, because a
+         descendant selector cannot cross a `use` boundary: #hb-logo #midarc path
+         never matches a rendered instance. Only an unscoped #midarc path would,
+         and that would style the host page once this file is inlined.
+
+         Each colour below is written as an override hook plus a default.
+         The stylesheet explains the pattern; it cannot be spelled out here
+         because a custom property name contains a double hyphen, which XML
+         forbids inside a comment. -->
+
+    <g id="bigarc" stroke-linecap="round" visibility="show" 
+       stroke="var(--hill-fill,  var(--hb-moss))"
+       fill="var(--hill-fill, var(--hb-moss))">
+        <script><![CDATA[ draw.arc([0,0], [11,-2], [22,0], true); ]]></script>
+    </g>
+    <g id="hillridge" stroke-linecap="round" fill="none"
+       stroke="var(--hill-ridge, none)">
+        <script><![CDATA[ draw.arc([0,0], [11,-2], [22,0]); ]]></script>
+    </g>
+    <g id="midarc" stroke-linecap="round" fill="none"
+       stroke="var(--arc-ink, var(--hb-bark-pale))">
+        <script><![CDATA[ draw.arc([0,0], [1,-0.5], [2,0]); ]]></script>
+    </g>
+    <!-- ASYMMETRIC ON PURPOSE. The peak is at x=1, not at 0.75, the midpoint
+         of the 1.5 chord. Do not "regularise" it. A symmetric peak gives
+         R=1.25, matching #midarc and putting this arc back on the same tidy
+         lattice as every other radius here, but it drops the r shoulder apex
+         to exactly the x height and so removes the letter's optical
+         overshoot; a round form flush with flat ones reads as too short.
+         As built the apex clears the x height by 0.0274, which is 1.37% of
+         the x height, inside the conventional 1 to 2% range. The cost is that
+         this is the only irrational radius in the drawing (1.152443...), and
+         that is the correct trade. See hillbrow-circle-geometry.md. -->
+    <g id="smallarc" stroke-linecap="round" fill="none"
+       stroke="var(--arc-ink, var(--hb-bark-pale))">
+        <script><![CDATA[ draw.arc([0,0], [1,-0.25], [1.5,0]); ]]></script>
+    </g>
+    <g id="xsmallarc" stroke-linecap="round" fill="none"
+       stroke="var(--arc-ink, var(--hb-bark-pale))">
+        <script><![CDATA[ draw.quarter([0,0], [0.5,-0.5]); ]]></script>
+    </g>
+</defs>
+
+<g id="orb" transform="translate(14.5, 3.5)">
+    <circle cx="0" cy="0" r="2" />
+</g>
+<g id="hill">
+    <!-- H and w legs -->
+    <line x1="3" y1="4.5" x2="3" y2="5" />
+    <use href="#xsmallarc" x="0" y="0" transform="translate(3, 5) rotate(180, 0, 0)" />
+    <line x1="18.5" y1="4.5" x2="18.5" y2="5" />
+
+    <use href="#bigarc" x="0" y="0" transform="translate(0, 6)" />
+    <use href="#hillridge" x="0" y="0" transform="translate(0, 6)" />
+</g>
+
+<g id="title">
+    <g id="h">
+        <line x1="3" y1="2" x2="3" y2="4.5" /> <!-- see hill -->
+        <use href="#xsmallarc" x="0" y="0" transform="translate(3, 2) scale(-1, 1)" />
+        <use href="#midarc" x="3" y="4.5" />
+        <line x1="5" y1="2" x2="5" y2="5" />
+        <use href="#xsmallarc" x="5" y="2" />
+        <use href="#xsmallarc" x="0" y="0" transform="translate(5, 5) scale(1, -1)" />
+    </g>
+    <g id="i">
+        <line x1="6" y1="3" x2="6" y2="5" />
+        <!-- <use href="#xsmallarc" x="0" y="0" transform="translate(6, 5) scale(1, -1)" /> -->
+        <circle cx="0" cy="0" r=".125"
+                id="star" 
+                style="fill: var(--hb-mist)" 
+                transform="translate(6, 2.5)" />
+
+    </g>
+    <g id="l1">
+        <line x1="7" y1="2" x2="7" y2="5" />
+        <use href="#xsmallarc" x="0" y="0" transform="translate(7, 2) scale(-1, 1)" />
+        <!-- <use href="#xsmallarc" x="0" y="0" transform="translate(7, 5) scale(1, -1)" /> -->
+    </g>
+    <g id="l2">
+        <line x1="8" y1="2" x2="8" y2="5" />
+        <use href="#xsmallarc" x="0" y="0" transform="translate(8, 2) scale(-1, 1)" />
+        <!-- <use href="#xsmallarc" x="0" y="0" transform="translate(8, 5) scale(1, -1)" /> -->  
+    </g>
+
+    <g id="b">
+        <line x1="9" y1="2" x2="9" y2="5" />
+        <use href="#xsmallarc" x="0" y="0" transform="translate(9, 2)" />
+        <use href="#midarc" transform="translate(10, 3) rotate(90, 0, 0)" />
+    </g>
+
+    <g id="r">
+        <line x1="11.5" y1="3.5" x2="11.5" y2="5" />
+        <use href="#xsmallarc" x="0" y="0" transform="translate(11.5, 3.5) scale(-1, 1)" />
+        <use href="#smallarc" x="11.5" y="3.25" />
+    </g>
+
+    <g id="o">
+        <use href="#midarc" transform="translate(14, 5) rotate(-90, 0, 0)" />
+        <use href="#midarc" transform="translate(15, 3) rotate(90, 0, 0)" />
+    </g>
+
+    <g id="w">
+        <line x1="16.5" y1="3.5" x2="16.5" y2="5" />
+        <use href="#xsmallarc" x="0" y="0" transform="translate(16.5, 3.5) scale(-1, 1)" />
+        <!-- <use href="#xsmallarc" x="0" y="0" transform="translate(19, 5) scale(-1, -1)" /> -->
+        <use href="#midarc" x="16.5" y="4.5" />
+        <line x1="18.5" y1="3.5" x2="18.5" y2="4.5" /> <!-- see #hill -->
+        <use href="#xsmallarc" x="0" y="0" transform="translate(18.5, 3.5)" />
+    </g>
+</g>
+
+<g class="underdrawing grid grid-minor">
+    <script><![CDATA[ draw.grid(.5); ]]></script>
+</g>
+<g class="underdrawing grid grid-major">
+    <script><![CDATA[ draw.grid(2, true); ]]></script>
+</g>
+
+
+</svg>

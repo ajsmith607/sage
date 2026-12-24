@@ -1,0 +1,216 @@
+@font-face {
+  font-family: Jost;
+  src: url("/fonts/jost-300.woff2") format("woff2");
+  font-weight: 300;
+  font-display: swap;
+}
+
+/* Never declare color-scheme: dark here. It makes an <object> opaque white,
+   which hides the work's background behind a transparent piece. */
+:root {
+  --page: #f8f7f4;
+  --shade: #efede8;
+  --ink: #2b2a28;
+  --quiet: #66635d;
+  --rule: #dedbd4;
+  --accent: #a4521c;
+  --edge: 1rem;                          /* the tab line and source view */
+  --gutter: clamp(1.25rem, 6vw, 6rem);   /* metadata, lists and footer */
+  --text: clamp(1.375rem, 1rem + 1vw, 2rem);   /* metadata, text and footer links */
+  --column: 12rem;                       /* narrowest column in a work's text; sets where columns wrap */
+
+  /* The tab line's height. The art fits the rest of the viewport. */
+  --chrome: 2.25rem;
+  --toggle: 2.5rem;
+}
+
+html { background: var(--shade); }   /* continues the footer on a short page */
+
+body {
+  display: flow-root;   /* keeps a heading's top margin inside the page color */
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: Optima, Candara, Seravek, "Gill Sans", "Noto Sans", Ubuntu, Calibri, sans-serif;
+  line-height: 1.5;
+}
+
+h1, h2, footer > header { font-family: Jost, Futura, "Century Gothic", sans-serif; font-weight: 300; }
+h1 { font-size: clamp(3.5rem, 7vw, 6rem); line-height: 1.1; margin: 2.5rem 0 0; overflow-wrap: break-word; }
+h2 { font-size: 2.25rem; line-height: 1.3; margin: .75rem 0 0; }
+p { margin: .5rem 0; }
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+time, small { color: var(--quiet); }
+mark { background: none; color: var(--accent); }
+
+/* The tab line, a shaded band that starts each work. On a list page it opens
+   with the list's name as a running head. The toggles belong to the Rendered
+   section, so they leave with that tab, but sit at the right end of this line. */
+article { position: relative; }
+article > nav, article > section > menu {
+  font-size: .875rem;
+  text-transform: lowercase;
+}
+article > nav {
+  height: var(--chrome);
+  line-height: var(--chrome);
+  padding-inline: var(--edge);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--rule);
+  background: var(--shade);
+}
+article > nav a { margin-right: 1rem; }
+article > nav > span { margin-right: 2rem; }
+@media (max-width: 30rem) {   /* a phone has room for the tabs and toggle only */
+  article > nav > span { display: none; }
+}
+
+/* Tabs: each is a plain link to a section, shown by :target. */
+article > section + section { display: none; }
+article > section:target { display: grid; }
+article > section:has(~ section:target) { display: none; }
+
+/* The current tab is bold, like a toggle that is on: the targeted
+   section's tab, or with none targeted, the first section's, the default.
+   Tab IDs and links end in the tab's name, -rendered, -source or -png. */
+article:has(> section[id$="-rendered"]:target) > nav a[href$="-rendered"],
+article:has(> section[id$="-source"]:target) > nav a[href$="-source"],
+article:has(> section[id$="-png"]:target) > nav a[href$="-png"],
+article:not(:has(> section:target)):has(> section[id$="-rendered"]:first-of-type) > nav a[href$="-rendered"],
+article:not(:has(> section:target)):has(> section[id$="-source"]:first-of-type) > nav a[href$="-source"],
+article:not(:has(> section:target)):has(> section[id$="-png"]:first-of-type) > nav a[href$="-png"] {
+  font-weight: bold;
+}
+
+article > section {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  height: calc(100dvh - var(--chrome));
+  scroll-margin-top: var(--chrome);
+}
+article > section > a { height: var(--toggle); line-height: var(--toggle); font-size: 1.125rem; }
+article > section > menu {
+  position: absolute;
+  top: 0;
+  right: var(--edge);
+  height: var(--chrome);
+  line-height: var(--chrome);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+article > section > menu > li { display: inline; margin-left: 1rem; }
+
+/* A toggle reads as a link, and is bold while it is on. */
+menu button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+menu button:hover { text-decoration: underline; }
+menu button[aria-pressed="true"] { font-weight: bold; }
+article > section > img {
+  max-width: calc(100% * var(--fit, 1));
+  max-height: calc(100% * var(--fit, 1));
+  min-height: 0;
+}
+
+/* The art takes the largest size that fits within --fit of the area below the
+   tab line, in both directions, leaving the work's background around it. */
+object {
+  display: block;
+  aspect-ratio: var(--w) / var(--h);
+  width: min(calc(100% * var(--fit, 1)),
+             calc((100dvh - var(--chrome)) * var(--fit, 1) * var(--w) / var(--h)));
+}
+
+/* Everything in an article below the art sits inside the gutter. */
+article > :is(h1, p, ul, div) { margin-inline: var(--gutter); }
+article > h1 a { color: inherit; }
+article > :is(p, ul, div) { font-size: var(--text); }
+article > div { max-width: 32em; margin-block: 1.5rem; font-size: clamp(1.25rem, 1.1rem + .5vw, 1.5rem); }
+article > div:empty { display: none; }   /* no gap when index.md has no text */
+
+/* Columns in a work's text, by element: no classes. Each wraps as the text
+   narrows, down to one column. A <figure> is a set to compare, so its columns
+   are equal and a short last row keeps their width; its caption spans them. A
+   <div> holds mixed blocks, which grow to share each row, so a short last row
+   stretches. Markdown never makes either, so these apply only where written. */
+article > div figure {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--column), 100%), 1fr));
+  gap: var(--edge);
+  margin: 1.5rem 0;
+}
+article > div figure > figcaption { grid-column: 1 / -1; color: var(--quiet); }
+article > div div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edge);
+  margin: 1.5rem 0;
+}
+article > div div > * { flex: 1 1 var(--column); min-width: 0; margin: 0; }
+article > div figure > p { display: contents; }   /* Markdown puts images on adjacent lines in one <p>; each becomes a column */
+article > div :is(figure, div) img { display: block; width: 100%; height: auto; }
+
+/* Tag lists, under works. */
+article > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+article > ul { margin-block: .5rem; }
+
+/* List pages: each work as on its own page, then the paging line. The gap
+   between works is far wider than any gap inside one, so a work's text reads
+   as belonging to the art above it. */
+main > article + article { margin-top: 7rem; }
+main > nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  margin: 4rem var(--gutter) 0;
+  font-size: var(--text);
+}
+main > nav > p { margin: 0; color: var(--quiet); }
+main > nav > :last-child { justify-self: end; }
+
+/* The site's own block: title, tags, years and the small print. */
+body > footer {
+  margin-top: 4rem;
+  padding: 2.5rem var(--gutter);
+  background: var(--shade);
+}
+footer > header a { color: var(--ink); font-size: 3rem; line-height: 1.2; text-transform: lowercase; }
+footer > header p { margin: 0; color: var(--quiet); font-size: 1.5rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-top: 2rem; font-size: var(--text); }
+footer nav h2 { flex-basis: 100%; margin: 0 0 .25rem; color: var(--quiet); font-size: 1.5rem; }
+footer small { display: block; margin-top: 2rem; font-size: 1.125rem; }
+footer small a { white-space: nowrap; }   /* a license name never breaks at its hyphens */
+
+/* Source view. */
+pre {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  margin: 0;
+  padding: 1rem var(--edge);
+  box-sizing: border-box;
+  font: 1rem/1.5 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+}
+
+/* Prism's token classes: the one place the site's styles see a class. */
+pre .comment, pre .prolog, pre .cdata { color: var(--quiet); font-style: italic; }
+pre .tag, pre .selector { color: var(--accent); }
+pre .attr-value, pre .string { color: #55524c; }
+pre .keyword, pre .function { font-weight: 600; }

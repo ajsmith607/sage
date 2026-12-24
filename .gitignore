@@ -2,7 +2,6 @@
 CLAUDE.md
 .plan/
 node_modules/
-_site/
 .cache/
 .eleventy-cache/
 
