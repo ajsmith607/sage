@@ -78,14 +78,14 @@ const libraryFiles = text => {
 };
 
 // Line numbers of start tags that have a transform attribute and also use
-// /lib/transforms.css (its variables, flip-x, flip-y or about-center). The
+// /lib/transforms.css (its variables, flip-x or flip-y). The
 // attribute applies first, and the variables after it around another point.
 function mixedTransforms(text) {
   const blanked = text.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\n]/g, " "));
   const tags = blanked.matchAll(/<[a-zA-Z][^\s>\/]*(?:[^>"']|"[^"]*"|'[^']*')*>/g);
   const uses = tag =>
-    /\sstyle\s*=\s*["'][^"']*--(?:x|y|scale|spin|turn|flip-x|flip-y)\s*:/.test(tag) ||
-    /\sclass\s*=\s*["'](?:[^"']*\s)?(?:flip-x|flip-y|about-center)[\s"']/.test(tag);
+    /\sstyle\s*=\s*["'][^"']*--(?:x|y|scale|stretch-x|stretch-y|spin|turn|flip-x|flip-y)\s*:/.test(tag) ||
+    /\sclass\s*=\s*["'](?:[^"']*\s)?(?:flip-x|flip-y)[\s"']/.test(tag);
   const lines = [];
   for (const match of tags) {
     if (/\stransform\s*=/.test(match[0]) && uses(match[0])) {

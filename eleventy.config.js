@@ -12,6 +12,11 @@ const publishedWorks = api => api.getFilteredByGlob("src/works/**/index.md")
   .filter(work => work.data.published)
   .sort((a, b) => b.data.published - a.data.published);       // newest first
 
+// The home page opens with any pinned work, then the rest. Sorting keeps each
+// group newest first.
+const pinnedFirst = works => [...works].sort((a, b) =>
+  (b.data.pinned === true) - (a.data.pinned === true));
+
 // Drafts have no date, so the most recently changed .svg comes first, as in
 // the sage edit picker. Only the local server lists them, at /drafts/.
 const changed = work => {
@@ -102,7 +107,7 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addCollection("listPages", api => {
     const works = publishedWorks(api);
     return [
-      ...listPages(works, "/"),
+      ...listPages(pinnedFirst(works), "/"),
       ...publishedTags(api).flatMap(tag => listPages(
         works.filter(work => (work.data.tags || []).includes(tag)), `/tags/${tag}/`, tagTitle(tag))),
       ...publishedYears(api).flatMap(year => listPages(

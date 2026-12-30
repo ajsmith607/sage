@@ -1,0 +1,85 @@
+<svg id="sage-logo" viewBox="0 0 30 5" xmlns="http://www.w3.org/2000/svg">
+<script href="/lib/draw.js"></script>
+<style>
+@import url("/lib/transforms.css");   /* --x, --y, --scale, --spin, --turn, flip-x, flip-y */
+
+<!-- 
+A descendant selector cannot cross a `use` boundary.
+-->  
+
+svg {
+  --highlight-color: red;
+  --back-color: oklch(43% 0.045 145); 
+
+  color: oklch(86% 0.008 240);
+  stroke: currentColor;
+  stroke-width: .25;
+  fill: none;
+  background-color: var(--back-color)
+}
+text, .swell, .taper { fill: currentColor; stroke: none; }
+line { stroke-linecap: round; } /* masks stroke connections */
+.focus { color: var(--highlight-color); opacity: .5;}
+.underdrawing { display: none; }
+.grid { color: #7f9dbd; }
+.grid-major line { stroke-width: .08; }
+.grid-minor line { stroke-width: .02; }
+.grid text { font: .7px sans-serif; }
+</style>
+
+<defs>
+
+  <!-- basic shape -->
+  <g id="glyph">
+    <g style="--x: -1.5; --y: -0.5"> 
+
+      <script> <![CDATA[ draw.taper([0,0], .1, [3,-1], .25, .1); ]]> </script>
+      <line x1="3" y1="-1" x2="3" y2="-0.5" style="stroke-width: .1" />
+
+      <line x1="0" y1="0" x2="4" y2="0" />
+
+      <script> <![CDATA[ draw.taper([4,0], .1, [-1,2], .25, .1); ]]> </script>
+      <line x1="-1" y1="2" x2="-1" y2="1" style="stroke-width: .1" />
+
+    </g> <!-- moves glyph center to simplify flip code below  -->
+  </g>
+
+  <!-- glyph transformed into characters -->
+  <g id="s">                        <use href="#glyph"/> </g>
+  <g id="a" class="flip-x">         <use href="#glyph"/> </g>
+  <g id="g" class="flip-x flip-y">  <use href="#glyph"/> </g>
+  <g id="e" class="flip-y">         <use href="#glyph"/> </g>
+
+  <!-- combine characters into text -->
+  <g id="sage-kern-table" style="--x: 2.5; --y: -0.5;">
+    <use href="#s" style="--x: 0" />
+    <use href="#a" style="--x: 6" />
+    <use href="#g" style="--x: 12" />
+    <use href="#e" style="--x: 18" />
+  </g> <!-- nudge back to origin to clarify kerning and margin values -->
+
+</defs>
+
+<!-- position text with margins -->
+<g id="sage-logo-text" style="--x: 3;--y: 3;">
+  <use href="#sage-kern-table" />
+</g>
+
+<!--
+The grid counts from 0,0 of the viewBox by default. 
+
+To count from another point, such as a line of text's baseline or the shape you are drawing, pass it as the origin:
+
+  draw.grid(4, true);             from 0,0
+  draw.grid(4, true, [0, 48]);    y from a baseline at 48; up is negative
+  draw.grid(4, true, [12, 48]);   from a shape placed at 12,48
+
+Give both grids the same origin, so their lines stay together.
+-->
+<g class="underdrawing grid grid-minor">
+  <script><![CDATA[ draw.grid(1, false, [3,4]); ]]></script>
+</g>
+<g class="underdrawing grid grid-major">
+  <script><![CDATA[ draw.grid(6, true, [3,4]); ]]></script>
+</g>
+</svg>

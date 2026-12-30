@@ -139,6 +139,11 @@ article > :is(p, ul, div) { font-size: var(--text); }
 article > div { max-width: 32em; margin-block: 1.5rem; font-size: clamp(1.25rem, 1.1rem + .5vw, 1.5rem); }
 article > div:empty { display: none; }   /* no gap when index.md has no text */
 
+/* The spacing in a work's text: 1.25rem between paragraphs, 1.5rem around
+   figures, columns and above a heading. The metadata keeps p's tighter .5rem. */
+article > div > p + p { margin-top: 1.25rem; }
+article > div > h2 { margin-top: 1.5rem; }
+
 /* Columns in a work's text, by element: no classes. Each wraps as the text
    narrows, down to one column. A <figure> is a set to compare, so its columns
    are equal and a short last row keeps their width; its caption spans them. A

@@ -106,7 +106,7 @@ The work comes first, and nothing sits above it.
   generated image. The current tab is in bold. On the Rendered tab, the toggles, such as `underdrawing`, sit at the right end
   of the tab line, in bold while their layer is showing. The page address keeps the tab and the
   toggles, so any view can be linked to.
-- **The home page** shows every published work, newest first, each exactly as on its own page:
+- **The home page** shows every published work, newest first after any pinned one, each exactly as on its own page:
   tabs, piece, title, year, text and tags. **A tag page** (`/tags/abstract-series/`) and **a year
   page** (`/works/2026/`) show their works the same way, with the tag or year as a running head at
   the start of each work's tab line, hidden on a phone. Each work's tab line is a shaded band,
@@ -152,6 +152,10 @@ tags:
   "browse drafts, local only" line in the footer; the published site has neither. Use a past date for older work, so a
   bulk import doesn't fill the home page. Drafts are unlisted, not private, by design: the
   repository is public and a draft's files are copied to the site.
+- `pinned: true` is optional. It keeps the work at the top of the home page, whatever its date, in
+  its usual full display. The tag and year pages stay in date order. A pinned work counts as one of
+  the `pageSize` works on the first page, and if several are pinned, the newest comes first.
+  `sage check` reports any value but `true` or `false`, and `pinned` on an alternate.
 - `background-color` is any CSS color, painted behind the piece on the gallery pages. It changes
   neither the `.svg` nor the PNG, so it needs no regeneration. The default is white. **Quote hex
   colors**: unquoted, YAML reads `#333` as a comment and leaves the value empty. `sage check`
@@ -320,12 +324,34 @@ piece. A reworking that deserves its own PNG, page or history is an alternate (s
 A different concept for the same job, such as a second logo for one client, is a separate work;
 give the related works a shared tag, and use their text to explain the relation.
 
+## The starting colors
+
+A new piece draws in one ink, black, on the page's white:
+
+- **Outlined:** lines, arcs, paths and shapes such as `<rect>` and `<circle>`.
+- **Filled:** text, swells and tapers.
+- **Muted blue:** the grid, so it stands apart from the drawing.
+
+The ink is CSS's `color`, set once on the `svg` rule in the piece's `<style>`. Change it there to
+recolor the whole piece, or set it on one element, a group or a `<use>` to recolor that part, both
+its lines and its fills:
+
+```xml
+<use href="#leaf" style="color: green"/>
+```
+
+To fill a shape instead of outlining it, write `<circle fill="currentColor" stroke="none" …/>`;
+`currentColor` means the ink. `class="focus"` turns a part red while you work on it.
+
+Lines are 1 unit thick. If you change the `viewBox`, change `stroke-width` in the same rule to suit,
+and the grid's own line widths and text size below it.
+
 ## The shared library
 
 `src/lib/` holds code that isn't unique to any work: drawing helpers in `draw.js`, and transforms
 in `transforms.css` (see *Transforms* below). `draw.js` has `draw.grid`, `draw.arc`,
-`draw.quarter` and `draw.swell`. A piece loads it once at the top, then calls it from a script inside the group to
-draw into:
+`draw.quarter`, `draw.swell` and `draw.taper`. A piece loads it once at the top, then calls it from
+a script inside the group to draw into:
 
 ```xml
 <script href="/lib/draw.js"></script>
@@ -339,7 +365,19 @@ shape you are drawing, pass it as the origin: `draw.grid(4, true, [0, 48])`. A l
 that point in each direction, and its labels read 0. Only the grid changes, never the drawing.
 
 `draw.arc([0,0], [1,-.5], [2,0])` draws a curved line from the first point to the last, through the
-middle one. `draw.swell` draws a thick-and-thin stroke, which has two edges and so one more point:
+middle one.
+
+The middle point can be a **bend** instead, a number that says how curved the line is, so you don't
+have to work out a point: `draw.arc([0,0], .1, [3,1])`. It is how far the curve bows from the
+straight line, as a fraction of the distance between the ends, so the same number gives the same
+curve at any size or angle:
+
+- `0` is straight, `.1` a gentle curve, `.2` about a quarter circle and `.5` a half circle.
+- It bows up when drawn left to right. A negative bend, `-.1`, bows the other way.
+
+`draw.taper`, below, takes a bend too.
+
+`draw.swell` draws a thick-and-thin stroke, which has two edges and so one more point:
 
 ```xml
 <g fill="black" stroke="none">
@@ -351,7 +389,26 @@ middle one. `draw.swell` draws a thick-and-thin stroke, which has two edges and 
 Both edges run from start to end, one through `outer` and one through `inner`, and they meet in a
 point at each end. The gap between the two middle points is the thickness there: here 1 − .5 = .5.
 Put `inner` on the straight line between the ends for a flat edge, like a D. A swell is a filled
-shape, not a line, so color it with `fill`; a `stroke` would thicken it and blunt its points.
+shape, not a line, so color it with `fill`; a `stroke` would thicken it and blunt its points. The template's
+style does this for swells and tapers, by the class `draw.js` gives each, `swell` or `taper`.
+
+`draw.taper` draws a stroke that is thick at one end and narrows evenly to the other. It takes the
+same three points as `draw.arc`, which are the middle of the stroke, then its two thicknesses:
+
+```xml
+<g fill="black" stroke="none">
+  <!--                   start   peak    end   width tip -->
+  <script><![CDATA[ draw.taper([0,0], [2,-1], [4,0], .5, .1); ]]></script>
+</g>
+```
+
+- `width` is the thickness at `start`. Without it, it is a tenth of the distance between the ends.
+- `tip` is the thickness at `end`. Without it, it is 0, a point.
+- To put the wide end at the other side, swap `start` and `end`.
+- `peak` can be a bend: `draw.taper([0,0], .1, [3,1], .25)`. For a straight taper, use `0`.
+
+A taper is a filled shape too. Give it its real coordinates rather than stretching it with
+`--stretch-x` or `--stretch-y`, which would distort its thickness.
 
 Published pieces depend on this code. To change it safely:
 
@@ -366,8 +423,8 @@ The Source tab links each library file a piece loads, under its code.
 
 ### Transforms
 
-`src/lib/transforms.css` places, scales, flips and spins any element, usually a `<use>` or a `<g>`,
-with plain numbers that say what they do. Load it as the first rule of the piece's `<style>`, as
+`src/lib/transforms.css` places, scales, stretches, flips and spins any element, usually a
+`<use>` or a `<g>`, with plain numbers that say what they do. Load it as the first rule of the piece's `<style>`, as
 the template does:
 
 ```xml
@@ -382,17 +439,43 @@ the template does:
 
 - `--x` and `--y` place it, in the piece's own units.
 - `--scale` resizes it: `calc(1/2)` halves it, `2` doubles it.
+- `--stretch-x` and `--stretch-y` resize it in one direction only: `--stretch-x: 3` makes it three
+  times as wide. They multiply with `--scale`.
 - `--spin` turns it clockwise, in degrees.
 - `--turn` turns it clockwise too, in fractions of a whole turn: `calc(1/4)` is a quarter turn.
 - `class="flip-x"` mirrors it left to right, and `class="flip-y"` top to bottom.
 
-The order is fixed: scale and flip, then spin, then place. Each happens around the placement point,
-the `--x, --y` you typed, so a shape on a grid point stays on it. Add `class="about-center"` to turn
-or flip a shape around its own middle instead.
+The order is fixed: scale, stretch and flip, then spin, then place. Each happens around the placement point,
+the `--x, --y` you typed, so a shape on a grid point stays on it.
+
+**Choosing the pivot.** The placement point is where the shape's own 0,0 lands, so draw each shape
+with 0,0 at the point that should hold still when it turns, flips or resizes: the joint of a part,
+the end of a line, or the middle of a whole letter. If a shape is easier to draw from another point,
+wrap its contents in a group that moves the middle to 0,0. For a glyph that runs from -1 to 4 across
+and -2 to 1 down, the middle is 1.5, -.5:
+
+```xml
+<g id="glyph">
+  <g style="--x: -1.5; --y: .5">
+    <!-- the drawing -->
+  </g>
+</g>
+
+<use href="#glyph" class="flip-x" style="--x: 12"/>   <!-- mirrored in place, centered on 12 -->
+```
 
 A ratio goes in `calc()`, which keeps whole numbers and shows where a value comes from:
 `--scale: calc(2/3)`, `--turn: calc(1/7)`, `--x: calc(10/3)`. A bare `2/3` isn't a number, so it
 is ignored.
+
+**Stretching** follows the shape's own x and y, before any spin, so a line stretched along x and
+then spun is a longer line at an angle, not a skewed one. Strokes stretch too, so an arc's line
+becomes uneven and round caps become ovals. A straight line along x or y, stretched along its
+length, keeps its thickness, so a line's length can come from a variable:
+
+```xml
+<line x2="1" style="--stretch-x: var(--length)"/>
+```
 
 **`--spin` or `--turn`?** They are two ways to write one rotation. Pick whichever matches how you
 thought of the angle:

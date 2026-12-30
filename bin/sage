@@ -505,6 +505,7 @@ function checkWorkPage(work) {
   try {
     const data = frontMatter(work);
     problems.push(...checkSettings(data, where), ...checkToggles(data, pieceOf(work).svg, where));
+    if ("pinned" in data && typeof data.pinned !== "boolean") problems.push(`${where}: pinned must be true or false`);
     if (svgImage(fs.readFileSync(file, "utf8"))) {
       problems.push(`${where}: Markdown image of an alternate's .svg (it runs no scripts; link to its page)`);
     }
@@ -525,6 +526,7 @@ function checkAlternatePage(piece) {
     const problems = [...checkSettings(data, where), ...checkToggles(data, piece.svg, where)];
     if ("tags" in data) problems.push(`${where}: tags belong to the work, not an alternate`);
     if ("published" in data) problems.push(`${where}: an alternate takes its work's published date`);
+    if ("pinned" in data) problems.push(`${where}: only a work can be pinned, not an alternate`);
     if ("order" in data && typeof data.order !== "number") problems.push(`${where}: order must be a number`);
     return problems;
   } catch (error) {

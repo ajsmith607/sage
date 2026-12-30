@@ -4,8 +4,8 @@
 
      @import url("/lib/transforms.css");
 
-   Any element, usually a <use> or a <g>, can then be placed, scaled, flipped
-   and spun with plain numbers in grid units:
+   Any element, usually a <use> or a <g>, can then be placed, scaled,
+   stretched, flipped and spun with plain numbers in grid units:
 
      <use href="#arc" class="flip-x" style="--x: 3; --y: 2; --spin: 90"/>
 
@@ -18,16 +18,22 @@
 
    --x, --y   where it goes
    --scale    a resize factor: 1/2 halves it, 2 doubles it
+   --stretch-x, --stretch-y
+              a resize factor for one direction only, multiplied with --scale
    --spin     degrees, clockwise
    --turn     fractions of a whole turn, clockwise: calc(1/7) is a seventh
    flip-x     a class: mirrors left to right
    flip-y     a class: mirrors top to bottom
 
-   The order is fixed: scale and flip, then spin, then place. Each happens
+   The order is fixed: scale, stretch and flip, then spin, then place. So a
+   stretch follows the shape's own x and y, before any spin. Each happens
    around the placement point, the --x, --y you typed, as a transform
-   attribute's scale() and rotate() do after its translate(). The class
-   about-center pivots on the middle of the shape instead, for turning it in
-   place.
+   attribute's scale() and rotate() do after its translate().
+   That point is the shape's own 0, 0, so draw a shape with 0, 0 at the point
+   that should hold still: the joint of a part, or the middle of a letter.
+
+   A stretch distorts strokes too, except on a straight line along x or y:
+   <line x2="1" style="--stretch-x: 5"/> is 5 long and no thicker.
 
    Don't combine these with a transform attribute on the same element: the
    attribute applies first, and these after it, around another point. Place
@@ -36,13 +42,15 @@
 /* inherits: false, so a scaled group does not scale its children twice. A
    value that is not a number, or a calc() that makes one, is ignored, as if
    it were not set: a bare 2/3 falls back to the default. */
-@property --x      { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --y      { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --scale  { syntax: "<number>"; inherits: false; initial-value: 1; }
-@property --spin   { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --turn   { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --flip-x { syntax: "<number>"; inherits: false; initial-value: 1; }
-@property --flip-y { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --x         { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --y         { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --scale     { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --stretch-x { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --stretch-y { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --spin      { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --turn      { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --flip-x    { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --flip-y    { syntax: "<number>"; inherits: false; initial-value: 1; }
 
 /* Every element, so no class is needed to switch it on. Without the variables,
    each property is the identity and the element is unchanged. A px is one
@@ -59,9 +67,9 @@
   transform-origin: 0 0;
   translate: calc(var(--x) * 1px) calc(var(--y) * 1px);
   rotate: calc(var(--spin) * 1deg + var(--turn) * 1turn);
-  scale: calc(var(--scale) * var(--flip-x)) calc(var(--scale) * var(--flip-y));
+  scale: calc(var(--scale) * var(--stretch-x) * var(--flip-x))
+         calc(var(--scale) * var(--stretch-y) * var(--flip-y));
 }
 
 .flip-x { --flip-x: -1; }
 .flip-y { --flip-y: -1; }
-.about-center { transform-box: fill-box; transform-origin: center; }
