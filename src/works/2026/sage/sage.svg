@@ -41,10 +41,10 @@ line { stroke-linecap: round; } /* masks stroke connections */
       <script> <![CDATA[ draw.taper([4,0], .1, [-1,2], .25, .1); ]]> </script>
       <line x1="-1" y1="2" x2="-1" y2="1" style="stroke-width: .1" />
 
-    </g> <!-- moves glyph center to simplify flip code below  -->
+    </g> <!-- explicityly moves glyph center to simplify flip code below  -->
   </g>
 
-  <!-- glyph transformed into characters -->
+  <!-- transform glyph into characters -->
   <g id="s">                        <use href="#glyph"/> </g>
   <g id="a" class="flip-x">         <use href="#glyph"/> </g>
   <g id="g" class="flip-x flip-y">  <use href="#glyph"/> </g>

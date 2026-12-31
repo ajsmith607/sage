@@ -1,0 +1,130 @@
+<svg viewBox="0 0 56 24" width="600" xmlns="http://www.w3.org/2000/svg">
+<script href="/lib/draw.js"></script>
+<style>
+@import url("/lib/transforms.css");   /* --x, --y, --scale, --stretch-x, --stretch-y, --spin, --turn, flip-x, flip-y */
+
+svg {
+  --highlight-color: red;
+  background-color: dimgray;
+  color: cornsilk;
+  stroke: currentColor;
+  stroke-width: 1;
+  fill: none;
+}
+text, .swell, .taper { fill: currentColor; stroke: none; }
+.focus { color: var(--highlight-color); opacity: .5;}
+.underdrawing { display: none; }
+.grid { color: #7f9dbd; }
+.grid-major line { stroke-width: .04; }
+.grid-minor line { stroke-width: .02; }
+.grid text { font: 2px sans-serif; }
+
+path, line { 
+  overflow: visible;
+  stroke-linecap: square;
+}
+
+<!-- 
+A descendant selector cannot cross a `use` boundary.
+-->  
+
+</style>
+
+<defs>
+    <g id="p">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="4" y1="0" x2="4" y2="3" />
+        <line x1="4" y1="3" x2="0" y2="3" />
+        <line x1="0" y1="3" x2="0" y2="4" />
+    </g>
+    <g id="r">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="4" y1="0" x2="4" y2="4" />
+        <line x1="4" y1="3" x2="0" y2="3" />
+        <line x1="0" y1="3" x2="0" y2="4" />
+    </g>
+    <g id="r2">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="4" y1="0" x2="4" y2="3" />
+        <line x1="4" y1="3" x2="0" y2="3" />
+        <line x1="0" y1="3" x2="0" y2="4" />
+        <line x1="3" y1="4" x2="3" y2="3" />
+    </g>
+    <g id="o">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="4" y1="0" x2="4" y2="4" />
+        <line x1="4" y1="4" x2="0" y2="4" />
+        <line x1="0" y1="4" x2="0" y2="3" />
+    </g>
+    <g id="t">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="3" y1="4" x2="3" y2="3" />
+    </g>
+    <g id="t2">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="0" y1="4" x2="0" y2="3" />
+    </g>
+    <g id="a">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="4" y1="0" x2="4" y2="4" />
+        <line x1="4" y1="3" x2="3" y2="3" />
+        <line x1="0" y1="3" x2="0" y2="4" />
+    </g>
+    <g id="a2">
+        <line x1="0" y1="0" x2="4" y2="0" />
+        <line x1="4" y1="0" x2="4" y2="4" />
+        <line x1="4" y1="3" x2="0" y2="3" />
+        <line x1="0" y1="3" x2="0" y2="4" />
+    </g>
+    <g id="k">
+        <line x1="4" y1="0" x2="4" y2="4" />
+        <line x1="4" y1="3" x2="3" y2="3" />
+        <line x1="0" y1="0" x2="0" y2="4" />
+    </g>
+    <g id="k2">
+        <line x1="4" y1="0" x2="4" y2="3" />
+        <line x1="4" y1="3" x2="0" y2="3" />
+        <line x1="0" y1="0" x2="0" y2="0" />
+        <line x1="0" y1="3" x2="0" y2="4" />
+        <line x1="3" y1="4" x2="3" y2="3" />
+    </g>
+    <g id="proto" style="--x: 0; --y: 0">
+        <use href="#p" />
+        <use href="#r2" style="--x: 8" />
+        <use href="#o"  style="--x: 16" />
+        <use href="#t"  style="--x: 24" />
+        <use href="#o"  style="--x: 32" />
+    </g>
+    <g id="park" style="--x: 0; --y: 0">
+        <use href="#p" />
+        <use href="#a2" style="--x: 8" />
+        <use href="#r2" style="--x: 16" />
+        <use href="#k2" style="--x: 24" />
+    </g>
+</defs>
+
+<g id="logo" style="--x: 16; --y: 8">
+    <use href="#proto" />
+    <use href="#park" style="--x: 8; --y: 8" />
+</g>
+
+
+
+<!--
+The grid counts from 0,0 of the viewBox by default. 
+
+To count from another point, such as a line of text's baseline or the shape you are drawing, pass it as the origin:
+
+  draw.grid(4, true);             from 0,0
+  draw.grid(4, true, [0, 48]);    y from a baseline at 48; up is negative
+  draw.grid(4, true, [12, 48]);   from a shape placed at 12,48
+
+Give both grids the same origin, so their lines stay together.
+-->
+<g class="underdrawing grid grid-minor">
+  <script><![CDATA[ draw.grid(1); ]]></script>
+</g>
+<g class="underdrawing grid grid-major">
+  <script><![CDATA[ draw.grid(4, true); ]]></script>
+</g>
+</svg>

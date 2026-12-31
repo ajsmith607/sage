@@ -1,6 +1,6 @@
 
 ---
-IN-PROGRESS
+IN-PROGRESS:
 
 
 
@@ -15,7 +15,6 @@ Near term enhancements:
 
 - works
   - import list from (Design 1/end) ( fd -t f -g '*.svg' > svg.txt )
-    - proto park sign: proto-park-logo(2).php
     - Woodhull Sentinel logo
     - cell: content/articles/cell/logo.svg
     - wine cube: content/articles/wine-cube/wine-cube.svg
@@ -43,24 +42,7 @@ Near term enhancements:
 
 
 ---
-COMPLETED
+DONE: 
 
-This commit:
-  - "taper" function in draw.js (provides a thick and thin stroke end, vs. swell, which has two tapered ends)
-  - svg templates updates for basic color defaults: black on white. use color attribute directly, and only add named colors when reuse is needed.
-  - --stretch-x and --stretch-y added to facilitate non-proportional scaling. Not sure if this is going to work as I expect.... 
-  - .about-center removed, as the resulting placement is based on browser measurements which don't account for stroke widths as expected, so the center is off. A good idea, but ultimately not useful in practice.
-  - created sage work, pinned it to home page as a functional header. first attempt at thin/thick strokes
- 
-Previous commit:
-  - 2026/hillbrow (refactor)
-    - kerning as example of optical correction?
-    - baseline/kerning table (cursor?)
-  - "nudge" verb for optical corrections?
-  - does hidden display effectively "remove" the style? what about "undoing style effect"?
-    - use case: remove "nudge" positioning to show element in original position, do I have to define a style that is default?
-  - export as single file: inline linked CSS and JS, test; add alongside tabs
-  - domain name setup (sage.gallery)
-
-
+- imported proto park sign (originally in proto-park-logo(2).php)
 
