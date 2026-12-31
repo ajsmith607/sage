@@ -1,4 +1,14 @@
 
+# 2026-12-23
+2026-12-23    - 2026/hillbrow (refactor)
+2026-12-23    - kerning as example of optical correction?
+2026-12-23    - baseline/kerning table (cursor?)
+2026-12-23    - "nudge" verb for optical corrections?
+2026-12-23    - improved toggles:
+2026-12-23      - does hidden display effectively "remove" the style? what about "undoing style effect"?
+2026-12-23      - use case: remove "nudge" positioning to show element in original position, do I have to define a style that is default?
+2026-12-23    - export as single file: inline linked CSS and JS, test; add alongside tabs
+2026-12-23    - domain name setup (sage.gallery)
 
 # 2026-12-30
 2026-12-30    - "taper" function in draw.js (provides a thick and thin stroke end, vs. swell, which has two tapered ends)
@@ -6,13 +16,7 @@
 2026-12-30    - --stretch-x and --stretch-y added to facilitate non-proportional scaling. Not sure if this is going to work as I expect.... 
 2026-12-30    - .about-center removed, as the resulting placement is based on browser measurements which don't account for stroke widths as expected, so the center is off. A good idea, but ultimately not useful in practice.
 2026-12-30    - created sage work, pinned it to home page as a functional header. first attempt at thin/thick strokes
-2026-12-30    - 2026/hillbrow (refactor)
-2026-12-30    - kerning as example of optical correction?
-2026-12-30    - baseline/kerning table (cursor?)
-2026-12-30    - "nudge" verb for optical corrections?
-2026-12-30    - improved toggles:
-2026-12-30      - does hidden display effectively "remove" the style? what about "undoing style effect"?
-2026-12-30      - use case: remove "nudge" positioning to show element in original position, do I have to define a style that is default?
-2026-12-30    - export as single file: inline linked CSS and JS, test; add alongside tabs
-2026-12-30    - domain name setup (sage.gallery)
+
+# 2026-12-30
+2026-12-30    - imported proto park sign (originally in proto-park-logo(2).php)
 

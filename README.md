@@ -685,9 +685,6 @@ variables at the top:
 - `--chrome` is the height of the tab line. The art fits the rest of the window, so change it only
   together with the tab line's own height.
 
-Judge sizes on the external monitor. The laptop's screen is dense, so everything looks smaller
-there than most visitors will see it.
-
 Headings use Jost, self-hosted in `src/fonts/` with its license, `OFL.txt`. To change the font, put
 the new woff2 file and its license there, then update the `@font-face` rule and the `h1, h2,
 footer > header` rule at the top of `site.css`.
